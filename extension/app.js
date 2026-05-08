@@ -442,6 +442,94 @@ function showToast(message) {
   setTimeout(() => toast.classList.remove('visible'), 2500);
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function bookmarkFaviconUrl(url, size = 16) {
+  if (!window.TabOutBookmarks?.getBookmarkFaviconUrl) return '';
+  return window.TabOutBookmarks.getBookmarkFaviconUrl(url, size);
+}
+
+async function fetchBookmarksBar() {
+  if (!chrome.bookmarks || !window.TabOutBookmarks) return null;
+
+  const tree = await chrome.bookmarks.getTree();
+  const bookmarksBar = window.TabOutBookmarks.findBookmarksBarNode(tree);
+  if (!bookmarksBar) return null;
+
+  return window.TabOutBookmarks.normalizeBookmarksBar(bookmarksBar, {
+    folderPreviewLimit: 6,
+  });
+}
+
+function renderBookmarkLink(link, extraClass = '') {
+  const faviconUrl = bookmarkFaviconUrl(link.url);
+  const title = escapeHtml(link.title || link.url);
+  const domain = escapeHtml(link.domain || '');
+  const url = escapeHtml(link.url);
+
+  return `
+    <a class="bookmark-chip ${extraClass}" href="${url}" title="${title}${domain ? ` — ${domain}` : ''}">
+      ${faviconUrl ? `<img class="bookmark-favicon" src="${faviconUrl}" alt="" onerror="this.style.display='none'">` : ''}
+      <span class="bookmark-chip-title">${title}</span>
+    </a>`;
+}
+
+function renderBookmarkFolder(folder) {
+  const previewLinks = folder.previewLinks.map(link => renderBookmarkLink(link, 'bookmark-chip-in-folder')).join('');
+  const hiddenLinks = folder.links.slice(folder.previewLinks.length)
+    .map(link => renderBookmarkLink(link, 'bookmark-chip-in-folder'))
+    .join('');
+
+  return `
+    <div class="bookmark-folder-card">
+      <div class="bookmark-folder-top">
+        <div class="bookmark-folder-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V6.75A2.25 2.25 0 0 1 4.5 4.5h4.629c.597 0 1.169.237 1.591.659l.621.621c.422.422.994.659 1.591.659H19.5a2.25 2.25 0 0 1 2.25 2.25v4.061M2.25 12.75v4.5A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25v-4.5M2.25 12.75h19.5" />
+          </svg>
+        </div>
+        <div class="bookmark-folder-title" title="${escapeHtml(folder.title)}">${escapeHtml(folder.title)}</div>
+        <span class="bookmark-folder-count">${folder.totalLinks}</span>
+      </div>
+      <div class="bookmark-folder-links">
+        ${previewLinks}
+        ${hiddenLinks ? `<div class="bookmark-folder-overflow" style="display:none">${hiddenLinks}</div>` : ''}
+        ${folder.hiddenCount > 0 ? `<button class="bookmark-more-btn" data-action="expand-bookmark-folder">+${folder.hiddenCount} more</button>` : ''}
+      </div>
+    </div>`;
+}
+
+async function renderBookmarksBar() {
+  const section = document.getElementById('bookmarksSection');
+  const strip = document.getElementById('bookmarksStrip');
+  const countEl = document.getElementById('bookmarksSectionCount');
+  if (!section || !strip) return;
+
+  try {
+    const bookmarks = await fetchBookmarksBar();
+    if (!bookmarks || bookmarks.totalLinks === 0) {
+      section.style.display = 'none';
+      return;
+    }
+
+    const topLinks = bookmarks.links.map(link => renderBookmarkLink(link)).join('');
+    const folderCards = bookmarks.folders.map(folder => renderBookmarkFolder(folder)).join('');
+    strip.innerHTML = topLinks + folderCards;
+    if (countEl) countEl.textContent = `${bookmarks.totalLinks} bookmark${bookmarks.totalLinks !== 1 ? 's' : ''}`;
+    section.style.display = 'block';
+  } catch (err) {
+    console.warn('[tab-out] Could not load bookmarks:', err);
+    section.style.display = 'none';
+  }
+}
+
 /**
  * checkAndShowEmptyState()
  *
@@ -1164,6 +1252,9 @@ async function renderStaticDashboard() {
   // --- Check for duplicate Tab Out tabs ---
   checkTabOutDupes();
 
+  // --- Render Chrome bookmarks bar ---
+  await renderBookmarksBar();
+
   // --- Render "Saved for Later" column ---
   await renderDeferredColumn();
 }
@@ -1199,6 +1290,17 @@ document.addEventListener('click', async (e) => {
       setTimeout(() => { banner.style.display = 'none'; banner.style.opacity = '1'; }, 400);
     }
     showToast('Closed extra Tab Out tabs');
+    return;
+  }
+
+  // ---- Expand bookmark folder preview ----
+  if (action === 'expand-bookmark-folder') {
+    const folderCard = actionEl.closest('.bookmark-folder-card');
+    const overflow = folderCard?.querySelector('.bookmark-folder-overflow');
+    if (overflow) {
+      overflow.style.display = 'contents';
+      actionEl.remove();
+    }
     return;
   }
 

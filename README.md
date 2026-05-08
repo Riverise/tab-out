@@ -1,4 +1,9 @@
-# Tab Out
+# Hsichen Tab Out
+
+This repository is Riverise's maintained custom fork of the original
+[Tab Out](https://github.com/zarazhangrui/tab-out) project by Zara.
+It keeps the pure Chrome extension architecture while adding personal
+workflow customizations such as bookmarks, layout changes, and local UI fixes.
 
 **Keep tabs on your tabs.**
 
@@ -13,7 +18,7 @@ No server. No account. No external API calls. Just a Chrome extension.
 Send your coding agent (Claude Code, Codex, etc.) this repo and say **"install this"**:
 
 ```
-https://github.com/zarazhangrui/tab-out
+https://github.com/Riverise/tab-out
 ```
 
 The agent will walk you through it. Takes about 1 minute.
@@ -40,7 +45,13 @@ The agent will walk you through it. Takes about 1 minute.
 **1. Clone the repo**
 
 ```bash
-git clone https://github.com/zarazhangrui/tab-out.git
+git clone https://github.com/Riverise/tab-out.git
+```
+
+If you want the original upstream as a reference remote:
+
+```bash
+git remote add upstream https://github.com/zarazhangrui/tab-out.git
 ```
 
 **2. Load the Chrome extension**
@@ -52,7 +63,7 @@ git clone https://github.com/zarazhangrui/tab-out.git
 
 **3. Open a new tab**
 
-You'll see Tab Out.
+You'll see Hsichen Tab Out.
 
 ---
 
@@ -88,4 +99,4 @@ MIT
 
 ---
 
-Built by [Zara](https://x.com/zarazhangrui)
+Original project by [Zara](https://x.com/zarazhangrui). Maintained as a custom fork by Riverise.
